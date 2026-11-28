@@ -65,8 +65,8 @@ class DiffusionForward:
         Returns:
             torch.Tensor: The noised data tensor of shape (batch_size, channels, height, width) after applying the forward diffusion process.
         """
-        sqrt_alpha_bar_t = self.sqrt_alpha_bars[t].view(-1, 1, 1, 1)  # Get sqrt(alpha_bar) for timestep t
-        sqrt_one_minus_alpha_bar_t = self.sqrt_one_minus_alpha_bars[t].view(-1, 1, 1, 1)  # Get sqrt(1 - alpha_bar) for timestep t
+        sqrt_alpha_bar_t = self.sqrt_alpha_bars.to(x0.device)[t].view(-1, 1, 1, 1)  # Get sqrt(alpha_bar) for timestep t
+        sqrt_one_minus_alpha_bar_t = self.sqrt_one_minus_alpha_bars.to(x0.device)[t].view(-1, 1, 1, 1)  # Get sqrt(1 - alpha_bar) for timestep t
         return sqrt_alpha_bar_t * x0 + sqrt_one_minus_alpha_bar_t * noise  # Combine original data with noise according to the schedule
     
         

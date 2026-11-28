@@ -279,7 +279,6 @@ $$
 
 ### Reparameterize to Predict Noise (TODO)
 
-
 ### Training Objective (TODO)
 
 ### Simplified Training Objective (TODO)

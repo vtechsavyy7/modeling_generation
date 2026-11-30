@@ -89,6 +89,12 @@ where $\beta_t$ is a variance schedule that controls the amount of noise added a
 
 ### TODO: Variance preserving property of the forward process
 
+### TODO: Understand the direct jumping logic in the forward process
+- Verify that it preserves the variance of the forward process.
+- Check whether the forward process converges to a standard Gaussian distribution as $t \to T$.
+- Investigate how the choice of the variance schedule $\beta_t$ affects the convergence and the variance preservation.
+- Explore the relationship between the forward process and the reverse process in terms of variance and mean.
+
 
 ## Simplifying the Variational Lower Bound
 
@@ -233,11 +239,13 @@ $$
 where
 
 $$
-\tilde{\boldsymbol{\mu}}_t(\boldsymbol{x}_t, \boldsymbol{x}_0) = \frac{\sqrt{\alpha_t} (1 - \alpha_{t-1})}{1 - \alpha_t} \boldsymbol{x}_0 + \frac{\sqrt{\alpha_{t-1}} \beta_t}{1 - \alpha_t} \boldsymbol{x}_t
+\tilde{\boldsymbol{\mu}}_t(\boldsymbol{x}_t, \boldsymbol{x}_0) =  \frac{\sqrt{\bar{\alpha}_{t-1}} \beta_t}{1 - \bar{\alpha}_t} \boldsymbol{x}_0 + \frac{\sqrt{\alpha_t} (1 - \alpha_{t-1})}{1 - \bar{\alpha}_t} \boldsymbol{x}_t
 $$
+
 and
+
 $$
-\tilde{\beta}_t = \frac{(1 - \alpha_{t-1}) \beta_t}{1 - \alpha_t}
+\tilde{\beta}_t = \frac{(1 - \bar{\alpha}_{t-1}) \beta_t}{1 - \bar{\alpha}_t}
 $$
 
 The derivation of this Gaussian distribution is presented in Appendix A (TODO)
@@ -253,7 +261,7 @@ $$
 
 where $\boldsymbol{\mu}_\theta$ and $\Sigma_\theta$ are the mean and covariance predicted by the neural network with parameters $\theta$. The network is trained to approximate the true posterior $q(\boldsymbol{x}_{t-1}|\boldsymbol{x}_t, \boldsymbol{x}_0)$ derived above.
 
-For simplification, the authors choose to nor learn the covaraince matrix of the reverse transition and instead fix it to a time-dependent constant $\Sigma_\theta(\boldsymbol{x}_t, t) = \sigma_t^2 \mathbf{I}$.
+For simplification, the authors choose to not learn the covariance matrix of the reverse transition and instead fix it to a time-dependent constant $\Sigma_\theta(\boldsymbol{x}_t, t) = \sigma_t^2 \mathbf{I}$.
 
 
 ### Closed-form KL Divergence
@@ -277,7 +285,73 @@ L_t =  \mathbb{E}_q \left[ \frac{1}{2 \sigma_t^2} \|\boldsymbol{\mu}_\theta(\bol
 $$
 
 
-### Reparameterize to Predict Noise (TODO)
+### Reparameterize to Predict Noise: 
+
+In the loss term from Eq. 1, the mean of the true posterior depends on both the current noisy sample $\boldsymbol{x}_t$ and the original clean sample $\boldsymbol{x}_0$. However, since the forward diffusion process is fixed it be can be reparameterized in terms of the noise $\boldsymbol{\epsilon}$ and the noisy sample $\boldsymbol{x}_t$:
+
+From Eq, xx of the forward diffusion process, we have:
+
+$$
+\boldsymbol{x}_t = \sqrt{\bar{\alpha}_t} \boldsymbol{x}_0 + \sqrt{1 - \bar{\alpha}_t} \boldsymbol{\epsilon}, \quad \boldsymbol{\epsilon} \sim \mathcal{N}(\mathbf{0}, \mathbf{I})
+$$
+
+Thus, 
+
+$$
+\boldsymbol{x}_0 = \frac{1}{\sqrt{\bar{\alpha}_t}} \left( \boldsymbol{x}_t - \sqrt{1 - \bar{\alpha}_t} \boldsymbol{\epsilon} \right)
+$$
+
+From the definition of the mean of the true posterior $\tilde{\boldsymbol{\mu}}_t(\boldsymbol{x}_t, \boldsymbol{x}_0)$, we have: 
+
+$$
+\tilde{\boldsymbol{\mu}}_t(\boldsymbol{x}_t, \boldsymbol{x}_0) =  \frac{\sqrt{\bar{\alpha}_{t-1}} \beta_t}{1 - \bar{\alpha}_t} \boldsymbol{x}_0 + \frac{\sqrt{\alpha_t} (1 - \alpha_{t-1})}{1 - \bar{\alpha}_t} \boldsymbol{x}_t
+$$
+
+Before substituting the expression for $\boldsymbol{x}_0$ into $\tilde{\boldsymbol{\mu}}_t(\boldsymbol{x}_t, \boldsymbol{x}_0)$, we note the following two identities:
+
+- Identity 1: 
+
+$$ 
+\alpha_t = 1 - \beta_t 
+$$ 
+
+Thus, $$ \alpha_t + \beta_t = 1 $$
+
+- Identity 2: 
+$$
+\bar{\alpha}_t = \alpha_t \bar{\alpha}_{t-1}
+$$
+
+Thus, 
+
+$$
+\sqrt{\bar{\alpha}_t} = \sqrt{\alpha_t}  \sqrt{\bar{\alpha}_{t-1}}
+$$
+
+
+Substituting $\boldsymbol{x}_0$ from Eq. 294, we get:
+
+$$
+\begin{aligned}
+\tilde{\boldsymbol{\mu}}_t(\boldsymbol{x}_t, \boldsymbol{\epsilon}) &= \frac{\beta_t}{1 - \bar{\alpha}_t} \frac{1}{\sqrt{{\alpha}_t}} \left( \boldsymbol{x}_t - \sqrt{1 - \bar{\alpha}_t} \boldsymbol{\epsilon} \right) + \frac{\sqrt{\alpha_t} (1 - \alpha_{t-1})}{1 - \bar{\alpha}_t} \boldsymbol{x}_t \\
+&= \frac{1}{(1 - \bar{\alpha}_t) \sqrt{\alpha_t}} \left( \boldsymbol{x}_t \beta_t - \beta_t \sqrt{1 - \bar{\alpha}_t} \boldsymbol{\epsilon} + \alpha_t (1 - \alpha_{t-1}) \boldsymbol{x}_t \right)
+\end{aligned}
+$$
+
+The numerator $N$ can be simplified by gathering the coefficients of $\boldsymbol{x}_t$:
+$$
+\begin{aligned}
+N &= \boldsymbol{x}_t (\beta_t + \alpha_t - \bar{\alpha}_{t}) - \beta_t \sqrt{1 - \bar{\alpha}_t} \boldsymbol{\epsilon} \\
+&= \boldsymbol{x}_t (1 - \bar{\alpha}_t) - \beta_t \sqrt{1 - \bar{\alpha}_t} \boldsymbol{\epsilon}
+\end{aligned}
+$$
+
+Substituting the simplified numerator $N$ back into the expression for $\tilde{\boldsymbol{\mu}}_t(\boldsymbol{x}_t, \boldsymbol{\epsilon})$, we get:
+
+$$
+\tilde{\boldsymbol{\mu}}_t(\boldsymbol{x}_t) = \frac{N}{(1 - \bar{\alpha}_t) \sqrt{\alpha_t}} = \frac{1}{\sqrt{\alpha_t}} \left( \boldsymbol{x}_t - \frac{\beta_t}{\sqrt{1 - \bar{\alpha}_t}} \boldsymbol{\epsilon} \right)
+$$
+
 
 ### Training Objective (TODO)
 

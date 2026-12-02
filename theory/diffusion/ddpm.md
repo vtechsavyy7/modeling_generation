@@ -14,15 +14,15 @@ We are given a dataset of samples denoted as $\boldsymbol{x}_0 = \{x^1, x^2, ...
 
 The true form of the underlying distribution is unknown, but we can assume that it can be represented by a probability density function $p_{data}(\boldsymbol{x}_0)$. The subscript $0$ indicates that this is the original, uncorrupted data.
 
-Let's introduce latent variables of the same dimensionality as the data defined as $\boldsymbol{x}_{1:T} = \{\boldsymbol{x}_1, \boldsymbol{x}_2, ..., \boldsymbol{x}_T\}$. Then the joint distribution over the observed data and the latent variables can be written as $p_\phi(\boldsymbol{x}_{0:T})$, where $\phi$ represents the parameters of the distribution that we want to learn.
+Let's introduce latent variables of the same dimensionality as the data defined as $\boldsymbol x_{1:T} = \{\boldsymbol x_1, \boldsymbol x_2, ..., \boldsymbol x_T\}$. Then the joint distribution over the observed data and the latent variables can be written as $p_\phi(\boldsymbol{x}_{0:T})$, where $\phi$ represents the parameters of the distribution that we want to learn.
 
 DDPM's model the original data distribution as the marginal over the joint distribution of the observed data and the latent variables:
 
 $$
-p_\phi(\boldsymbol{x}_{0:T}) \, d\boldsymbol{x}_{1:T}
+p_\phi(\boldsymbol{x}_{0:T}) \, d\boldsymbol x_{1:T}
 $$
 
-where $\boldsymbol{x}_{1:T} = \{\boldsymbol{x}_1, \boldsymbol{x}_2, ..., \boldsymbol{x}_T\}$ are the latent variables. 
+where $\boldsymbol x_{1:T} = \{\boldsymbol x_1, \boldsymbol x_2, ..., \boldsymbol x_T\}$ are the latent variables. 
 
 **Markov Chain Assumption**: Diffusion models make the assumption that the joint distribution over the observed data and the latent variables can be factorized as a Markov chain:
 
@@ -30,19 +30,19 @@ $$
 p_\phi(\boldsymbol{x}_{0:T}) = p(\boldsymbol{x}_T) \prod_{t=1}^{T} p_\phi(\boldsymbol{x}_{t-1} | \boldsymbol{x}_t)
 $$
 
-The Markov Chain starts from a prior distribution over the final latent variable $\boldsymbol{x}_T$, which is chosen to be a standard Gaussian:
+The Markov Chain starts from a prior distribution over the final latent variable $\boldsymbol x_T$, which is chosen to be a standard Gaussian:
 
 $$
-p(\boldsymbol{x}_T) = \mathcal{N}(\boldsymbol{x}_T; \boldsymbol{0}, \boldsymbol{I})
+p(\boldsymbol x_T) = \mathcal{N}(\boldsymbol x_T; \boldsymbol{0}, \boldsymbol{I})
 $$
 
 The Markov chain assumption in DDPM's was inspired by a similar assumption made in non-equilibrium statistical physics and 
-sequential monte carlo methods.
+sequential Monte Carlo methods.
 
-A further modeling assumption that is made is that the conditional distrbutions $p_\phi(\boldsymbol{x}_{t-1} | \boldsymbol{x}_t)$ are Gaussian distributions with mean and variance that are functions of $\boldsymbol{x}_t$ and the time step $t$:
+A further modeling assumption that is made is that the conditional distrbutions $p_\phi(\boldsymbol x_{t-1} | \boldsymbol x_t)$ are Gaussian distributions with mean and variance that are functions of $\boldsymbol x_t$ and the time step $t$:
 
 $$
-p_\phi(\boldsymbol{x}_{t-1} | \boldsymbol{x}_t) = \mathcal{N}(\boldsymbol{x}_{t-1}; \mu_\phi(\boldsymbol{x}_t, t), \Sigma_\phi(\boldsymbol{x}_t, t))
+p_\phi(\boldsymbol x_{t-1} | \boldsymbol x_t) = \mathcal{N}(\boldsymbol x_{t-1}; \mu_\phi(\boldsymbol x_t, t), \Sigma_\phi(\boldsymbol x_t, t))
 $$
 
 ## Maximum Likelihood Estimation
@@ -50,50 +50,132 @@ $$
 The log-likelihood of the original, uncorrupted data under the model is given by:
 
 $$
-\log p_\phi(\boldsymbol{x}_0) = \log \int p_\phi(\boldsymbol{x}_{0:T}) \, d\boldsymbol{x}_{1:T}
+\log p_\phi(\boldsymbol x_0) = \log \int p_\phi(\boldsymbol x_{0:T}) \, d\boldsymbol x_{1:T}
 $$
 
 Using the Markov chain factorization of the joint distribution, we can rewrite this as:
 
 $$
-\log p_\phi(\boldsymbol{x}_0) = \log \int p_\phi(\boldsymbol{x}_T) \prod_{t=1}^{T} p_\phi(\boldsymbol{x}_{t-1} | \boldsymbol{x}_t) \, d\boldsymbol{x}_{1:T}
+\log p_\phi(\boldsymbol x_0) = \log \int p_\phi(\boldsymbol x_T) \prod_{t=1}^{T} p_\phi(\boldsymbol x_{t-1} | \boldsymbol x_t) \, d\boldsymbol x_{1:T}
 $$
 
 Since the integral is intractable, we typically resort to variational inference or other approximation methods to optimize the log-likelihood. 
 
-In the context of DDPMs, we introduce a variational distribution $q(\boldsymbol{x}_{1:T}|\boldsymbol{x}_0)$ to approximate the true posterior over the latent variables.
+In the context of DDPMs, we introduce a variational distribution $q(\boldsymbol x_{1:T}|\boldsymbol x_0)$ to approximate the true posterior over the latent variables.
 
 We multiply and divide the joint distribution by the variational distribution inside the logarithm to obtain:
 
 $$
-\log p_\phi(\boldsymbol{x}_0) = \log \int q(\boldsymbol{x}_{1:T}|\boldsymbol{x}_0) \frac{p_\phi(\boldsymbol{x}_{0:T})}{q(\boldsymbol{x}_{1:T}|\boldsymbol{x}_0)} \, d\boldsymbol{x}_{1:T}
+\log p_\phi(\boldsymbol x_0) = \log \int q(\boldsymbol x_{1:T}|\boldsymbol x_0) \frac{p_\phi(\boldsymbol x_{0:T})}{q(\boldsymbol x_{1:T}|\boldsymbol x_0)} \, d\boldsymbol x_{1:T}
 $$
 
 Applying Jensen's inequality, we get the variational lower bound $\mathcal{L}$:
 
 $$
-\mathcal{L} = \mathbb{E}_{q} \left[ \log \frac{p_\phi(\boldsymbol{x}_{0:T})}{q(\boldsymbol{x}_{1:T}|\boldsymbol{x}_0)} \right]
+\mathcal{L} = \mathbb{E}_{q} \left[ \log \frac{p_\phi(\boldsymbol x_{0:T})}{q(\boldsymbol x_{1:T}|\boldsymbol x_0)} \right]
 $$
 
 Note: For notational convenience, we often abbreviate $q(\boldsymbol{x}_{1:T}|\boldsymbol{x}_0)$ as $q$ in the expectation.
 
 ## Forward Diffusion Process
 
-One of the key distinguishing features of DDPMs compared to other latent variable models is that the approximate posterior $q(\boldsymbol{x}_{1:T}|\boldsymbol{x}_0)$ is defined as a fixed (non-learned) Markov chain of Gaussian transitions:
+One of the key distinguishing features of DDPMs compared to other latent variable models is that the approximate posterior $q(\boldsymbol x_{1:T}|\boldsymbol x_0)$ is defined as a fixed (non-learned) Markov chain of Gaussian transitions:
 
 $$
-q(\boldsymbol{x}_t|\boldsymbol{x}_{t-1}) = \mathcal{N}(\boldsymbol{x}_t; \sqrt{1-\beta_t} \boldsymbol{x}_{t-1}, \beta_t \boldsymbol{I})
+q(\boldsymbol x_t|\boldsymbol x_{t-1}) = \mathcal{N}(\boldsymbol x_t; \sqrt{1-\beta_t} \boldsymbol x_{t-1}, \beta_t \boldsymbol{I})
 $$
 
-where $\beta_t$ is a variance schedule that controls the amount of noise added at each time step. This Markov chain is called the forward diffusion process and is fixed, meaning it is not learned during training.
+where $\beta_t$ is a variance schedule that controls the amount of noise added at each time step. This Markov chain is called the Forward Diffusion Process and is fixed, meaning it is not learned during training. In practice this means that given $\boldsymbol x_{t-1}$ we can generate a sample of $\boldsymbol x_t$ by adding Gaussian noise as follows:
 
-### TODO: Variance preserving property of the forward process
+$$
+\boldsymbol x_t = \sqrt{1-\beta_t} \cdot \boldsymbol x_{t-1} + \sqrt{\beta_t} \cdot  \boldsymbol{\epsilon}, \quad \boldsymbol{\epsilon} \sim \mathcal{N}(0, \boldsymbol{I})
+$$
 
-### TODO: Understand the direct jumping logic in the forward process
-- Verify that it preserves the variance of the forward process.
-- Check whether the forward process converges to a standard Gaussian distribution as $t \to T$.
-- Investigate how the choice of the variance schedule $\beta_t$ affects the convergence and the variance preservation.
-- Explore the relationship between the forward process and the reverse process in terms of variance and mean.
+The Forward Diffusion Process has the following important properties:
+
+### Property 1: Direct Sampling
+
+Let $\alpha_t = 1 - \beta_t$, then the forward sampling is given by:
+
+$$
+\boldsymbol{x}_t  = \sqrt{\alpha_t} \cdot \boldsymbol{x}_{t-1} + \sqrt{1-\alpha_t} \cdot \boldsymbol{\epsilon}, \quad \boldsymbol{\epsilon} \sim \mathcal{N}(0, \boldsymbol{I})
+$$
+
+Let's start with the first two steps of the forward process to understand how the variance evolves. For $t=1$, we have:
+
+$$
+\boldsymbol{x}_1 = \sqrt{\alpha_1} \cdot \boldsymbol{x}_0 + \sqrt{1-\alpha_1} \cdot \boldsymbol{\epsilon}_1, \quad \boldsymbol{\epsilon}_1 \sim \mathcal{N}(0, \boldsymbol{I})
+$$
+
+For $t=2$, we have:
+
+$$
+\boldsymbol{x}_2 = \sqrt{\alpha_2} \cdot \boldsymbol{x}_1 + \sqrt{1-\alpha_2} \cdot \boldsymbol{\epsilon}_2, \quad \boldsymbol{\epsilon}_2 \sim \mathcal{N}(0, \boldsymbol{I})
+$$
+
+Substituting $\boldsymbol{x}_1$ into the expression for $\boldsymbol{x}_2$, we get:
+
+$$
+\boldsymbol{x}_2 = \sqrt{\alpha_2} \left( \sqrt{\alpha_1} \cdot \boldsymbol{x}_0 + \sqrt{1-\alpha_1} \cdot \boldsymbol{\epsilon}_1 \right) + \sqrt{1-\alpha_2} \cdot \boldsymbol{\epsilon}_2
+$$
+
+Simplifying, we have:
+
+$$
+\boldsymbol{x}_2 = \sqrt{\alpha_2 \alpha_1} \cdot \boldsymbol{x}_0 + \sqrt{\alpha_2 (1-\alpha_1)} \cdot \boldsymbol{\epsilon}_1 + \sqrt{1-\alpha_2} \cdot \boldsymbol{\epsilon}_2
+$$
+
+The last two terms represent the sum of two independent Gaussian variables each with zero mean and variances $\alpha_2 (1-\alpha_1)$ and $1-\alpha_2$, respectively.
+The sum of two independent Gaussian variables is also Gaussian, with variance equal to the sum of their individual variances. Therefore, the combined variance of the last two terms is:
+
+$$
+\text{Combined-Var}= \alpha_2 (1-\alpha_1) + (1-\alpha_2) = 1 - \alpha_2 \alpha_1
+$$
+
+Thus, the sample $\boldsymbol{x}_2$ can be obtained directly from $\boldsymbol{x}_0$ as:
+
+$$
+\boldsymbol{x}_2 = \sqrt{\alpha_2 \alpha_1} \cdot \boldsymbol{x}_0 + \sqrt{1 - \alpha_2 \alpha_1} \cdot \boldsymbol{\epsilon}, \quad \boldsymbol{\epsilon} \sim \mathcal{N}(0, \boldsymbol{I})
+$$
+
+By repeating this process for any time step $t$, we can express $\boldsymbol{x}_t$ directly in terms of $\boldsymbol{x}_0$ as:
+
+$$
+\boldsymbol{x}_t = \sqrt{\alpha_t \alpha_{t-1} \cdots \alpha_1} \cdot \boldsymbol{x}_0 + \sqrt{1 - \alpha_t \alpha_{t-1} \cdots \alpha_1} \cdot \boldsymbol{\epsilon}, \quad \boldsymbol{\epsilon} \sim \mathcal{N}(0, \boldsymbol{I})
+$$
+
+Let $\bar\alpha_t = \alpha_t \alpha_{t-1} \cdots \alpha_1$. Then we can rewrite the expression for $\boldsymbol{x}_t$ as:
+
+$$
+\boldsymbol{x}_t = \sqrt{\bar\alpha_t} \cdot \boldsymbol{x}_0 + \sqrt{1 - \bar\alpha_t} \cdot \boldsymbol{\epsilon}, \quad \boldsymbol{\epsilon} \sim \mathcal{N}(0, \boldsymbol{I})
+$$
+
+
+### Property 2: Bounded Variance (when $0 < \alpha_t, \beta_t < 1$)
+
+Since $0 < \alpha_t , \beta_t < 1$, the cumulative products $\bar{\alpha}_t$ satisfy $0 < \bar{\alpha}_t < 1$. This ensures that the variance of $\boldsymbol{x}_t$ remains bounded as the process evolves.
+
+$$
+\text{Var}[\boldsymbol{x}_t] = \bar{\alpha}_t \text{Var}[\boldsymbol{x}_0] + (1 - \bar{\alpha}_t) \text{Var}[\boldsymbol{\epsilon}] = \bar{\alpha}_t \text{Var}[\boldsymbol{x}_0] + (1 - \bar{\alpha}_t)
+$$
+
+Thus, the variance does not collapse or explode as the process progresses.
+
+### Property 3: Convergence to Standard Gaussian
+
+Since $0 < \alpha_t < 1$, the cumulative product $\bar{\alpha}_t$ tends to zero as $t$ increases. Consequently, the contribution of the original data $\boldsymbol{x}_0$ diminishes, and the noise term dominates:
+
+$$
+\boldsymbol{x}_t \approx \sqrt{1 - \bar{\alpha}_t} \cdot \boldsymbol{\epsilon}, \quad \boldsymbol{\epsilon} \sim \mathcal{N}(0, \boldsymbol{I})
+$$
+
+As $t \to \infty$, $\bar{\alpha}_t \to 0$, and we have:
+
+$$
+\lim_{t \to \infty} \boldsymbol x_t \sim \mathcal{N}(0, \boldsymbol{I})
+$$
+
+Thus, the forward diffusion process converges to a standard Gaussian distribution.
 
 
 ## Simplifying the Variational Lower Bound

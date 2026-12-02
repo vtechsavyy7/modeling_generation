@@ -4,35 +4,43 @@
 
 - [Kingma and Welling's Original Paper](https://arxiv.org/abs/1312.6114)
 - [Matthew Bernstein's Article](https://mbernste.github.io/posts/vae/)
+- [Matthew Bernstein's Article](https://mbernste.github.io/posts/elbo/)
 
+## Introduction
+
+Variational Autoencoders (VAEs) are a class of generative models that are called latent variable models, which aim to model the underlying structure of high-dimensional data by introducing latent variables.
+
+<p align="center">
+  <img src="../images/vae_latent_variable_model.svg" alt="Latent variable model: latent z and observed data x" width="640">
+</p>
+
+The distribution over latent variables is typically chosen to be a simple prior, such as a multivariate Gaussian with zero mean and identity covariance matrix. This choice allows for efficient sampling and facilitates the learning of the generative model.
+
+<p align="center">
+  <img src="../images/vae_sampling.svg" alt="Decoding a white-noise latent sample into an image" width="640">
+</p>
+
+A VAE consists of two main components: an encoder and a decoder. The encoder maps the observed data $\mathbf{x}$ to a distribution over the latent variable $\mathbf{z}$, while the decoder maps samples from the latent variable back to the data space, reconstructing $\mathbf{x}$. Both the encoder and decoder are neural networks whose parameters are learned during the training process
+
+<p align="center">
+  <img src="../images/vae_encoder_decoder.svg" alt="VAE architecture: encoder produces mu and sigma, z is sampled, decoder reconstructs x" width="820">
+</p>
 
 ## Problem Formulation
 
 Let $\mathbf{x} = \{x_1, x_2, ..., x_n\}$ be a set of observed data points, where each $x_i$ is a high-dimensional vector.  </br>
 
-The goal of Variational Autoencoders (VAEs) is to learn a probabilistic model that can generate new data points similar to the observed data.
-i.e we want to model the underlying distribution of the data and be able to sample from it. 
+The goal of Variational Autoencoders (VAEs), and generative models in general, is to model the underlying distribution of the data and be able to sample from it. 
 
 Let us denote the probabilistic model as $p(\mathbf{x})$ 
 
-In VAE's we use a latent variable model, where we introduce a latent variable $\mathbf{z}$ for each observed data point $\mathbf{x}$. The generative process is defined as first sampling $\mathbf{z}$ from a prior distribution $p(\mathbf{z})$ and then generating $\mathbf{x}$ from the conditional distribution $p(\mathbf{x}|\mathbf{z})$.
+In VAE's we use a latent variable model, where we introduce a latent variable $\mathbf{z}$ for each observed data point $\mathbf{x}$. The reason for introducing latent variables is that high-dimensional data often lies on a lower-dimensional manifold. 
 
-The reason for introducing latent variables is that high-dimensional data often lies on a lower-dimensional manifold. 
-By modeling the data with latent variables, we can capture the underlying structure and dependencies in the data more effectively.
-The latent variable $\mathbf{z}$ serves as a compact representation of the data, allowing the model to generate new samples by first sampling $\mathbf{z}$ from a prior distribution 
-and then mapping it to the data space through the generative model $p(\mathbf{x}|\mathbf{z})$.
+By modeling the data with latent variables, we can capture the underlying structure and dependencies in the data more effectively. The latent variable $\mathbf{z}$ serves as a compact representation of the data, allowing the model to generate new samples by first sampling $\mathbf{z}$ from a prior distribution and then mapping it to the data space through the generative model $p(\mathbf{x}|\mathbf{z})$.
 
-### Evidence Lower Bound (ELBO)
+### Maximum Likelihood Estimation (MLE)
 
-- [Matthew Bernstein's Article](https://mbernste.github.io/posts/elbo/)
-
-- The Evidence Lower Bound (ELBO) is a key concept in VAEs. It provides a tractable lower bound on the log-likelihood of the observed data, which we can maximize to learn the model parameters.
-
-- Let's start by defining the log-likelihood of the observed data
-
-$$
-\log p(\mathbf{x}) = \log p(x_1, x_2, ..., x_n)
-$$
+- Let's start by defining the log-likelihood of the observed data $\log p(\mathbf{x})$
 
 - The log-likelihood of the observed data can also be expressed as the marginal likelihood over the joint distribution of the observed data and the latent variables:
 
@@ -44,7 +52,7 @@ $$
 
 - Let's introduce a distribution $q_\phi(\mathbf{z}|\mathbf{x})$ that will approximate the true posterior $p(\mathbf{z}|\mathbf{x})$, where $\phi$ represents the parameters of the approximate posterior.
 
-- Now let's expand the log-likelihood of a single data point $\mathbf{x}$ using the approximate posterior $q_\phi(\mathbf{z}|\mathbf{x})$:
+- Now let's expand the log-likelihood using the approximate posterior $q_\phi(\mathbf{z}|\mathbf{x})$:
 
 $$
 \log p(\mathbf{x}) = \log \int p(\mathbf{x}, \mathbf{z}) \, d\mathbf{z} = \log \int q_\phi(\mathbf{z}|\mathbf{x}) \frac{p(\mathbf{x}, \mathbf{z})}{q_\phi(\mathbf{z}|\mathbf{x})} \, d\mathbf{z}
@@ -52,7 +60,7 @@ $$
 
 - <u>Note</u>: Multiplying and dividing by the approximate posterior $q_\phi(\mathbf{z}|\mathbf{x})$ inside the integral is just a mathematical trick that allows us to introduce the variational distribution into the expression for the log-likelihood, and thereby leads to the derivation of a tractable lower bound (the ELBO) on the log-likelihood.
 
-- Applying Jensen's inequality, we obtain a lower bound on the log-likelihood, which is the Evidence Lower Bound (ELBO):
+- Applying Jensen's inequality, we obtain a lower bound on the log-likelihood, which is called the Evidence Lower Bound (ELBO):
 
 $$
 \log p(\mathbf{x}) \geq \mathbb{E}_{\mathbf{z} \sim q_\phi(\mathbf{z}|\mathbf{x})} \left[ \log \frac{p(\mathbf{x}, \mathbf{z})}{q_\phi(\mathbf{z}|\mathbf{x})} \right]

@@ -2,13 +2,13 @@
 
 ## Resources
 
-- [Kingma and Welling's Original Paper](https://arxiv.org/abs/1312.6114)
-- [Matthew Bernstein's Article](https://mbernste.github.io/posts/vae/)
-- [Matthew Bernstein's Article](https://mbernste.github.io/posts/elbo/)
+- [Kingma and Welling's Original Paper on VAE's - 2013](https://arxiv.org/abs/1312.6114)
+- [Matthew Bernstein's Article on VAEs](https://mbernste.github.io/posts/vae/)
+- [Matthew Bernstein's Article on ELBO](https://mbernste.github.io/posts/elbo/)
 
 ## Introduction
 
-Variational Autoencoders (VAEs) are a class of generative models that are called latent variable models, which aim to model the underlying structure of high-dimensional data by introducing latent variables.
+Variational Autoencoders (VAEs) are a class of generative models that are called Latent Variable Models, which aim to model the underlying structure of high-dimensional data by introducing latent variables (a.k.a. hidden variables).
 
 <p align="center">
   <img src="../images/vae_latent_variable_model.svg" alt="Latent variable model: latent z and observed data x" width="640">
@@ -20,7 +20,7 @@ The distribution over latent variables is typically chosen to be a simple prior,
   <img src="../images/vae_sampling.svg" alt="Decoding a white-noise latent sample into an image" width="640">
 </p>
 
-A VAE consists of two main components: an encoder and a decoder. The encoder maps the observed data $\mathbf{x}$ to a distribution over the latent variable $\mathbf{z}$, while the decoder maps samples from the latent variable back to the data space, reconstructing $\mathbf{x}$. Both the encoder and decoder are neural networks whose parameters are learned during the training process
+A VAE consists of two main components: an **encoder** and a **decoder**. The encoder maps the observed data $\mathbf{x}$ to a distribution over the latent variable $\mathbf{z}$, while the decoder maps samples from the latent space back to the data space, reconstructing $\mathbf{x}$. Both the encoder and decoder are neural networks whose parameters are learned during the training process
 
 <p align="center">
   <img src="../images/vae_encoder_decoder.svg" alt="VAE architecture: encoder produces mu and sigma, z is sampled, decoder reconstructs x" width="820">
@@ -37,6 +37,14 @@ Let us denote the probabilistic model as $p(\mathbf{x})$
 In VAE's we use a latent variable model, where we introduce a latent variable $\mathbf{z}$ for each observed data point $\mathbf{x}$. The reason for introducing latent variables is that high-dimensional data often lies on a lower-dimensional manifold. 
 
 By modeling the data with latent variables, we can capture the underlying structure and dependencies in the data more effectively. The latent variable $\mathbf{z}$ serves as a compact representation of the data, allowing the model to generate new samples by first sampling $\mathbf{z}$ from a prior distribution and then mapping it to the data space through the generative model $p(\mathbf{x}|\mathbf{z})$.
+
+More formally we have the following latent variable model for the observed data $\mathbf{x}$:
+
+$$
+p(\mathbf{x}) = \int p(\mathbf{x}, \mathbf{z}) \, d\mathbf{z} = \int p(\mathbf{x}|\mathbf{z}) p(\mathbf{z}) \, d\mathbf{z}
+$$
+
+Here, $p(\mathbf{z})$ is the prior distribution over the latent variable $\mathbf{z}$, and $p(\mathbf{x}|\mathbf{z})$ is the likelihood of the observed data given the latent variable.
 
 ### Maximum Likelihood Estimation (MLE)
 
@@ -207,3 +215,32 @@ $$
 $$
 
 This is precisely the Sum of Squared Errors (SSE) or Mean Squared Error (MSE) between the input data and decoded data.
+
+
+## Sampling from the VAE
+
+Once the VAE is trained, we can generate new data samples by first sampling from the prior distribution over the latent variable $\mathbf{z}$ and then passing it through the decoder:
+
+$$
+\mathbf{z} \sim p(\mathbf{z}) = \mathcal{N}(\mathbf{0}, \mathbf{I})
+$$
+
+$$
+\mathbf{x} \sim p_\theta(\mathbf{x}|\mathbf{z}) = \mathcal{N}(\mathbf{x}; \mu_\theta(\mathbf{z}), \sigma^2 \mathbf{I})
+$$
+
+In practice, we often take the mean of the decoder distribution as the generated sample:
+
+$$
+\mathbf{x} = \mu_\theta(\mathbf{z})
+$$
+
+
+## Bonus: Connections to Variational Calculus
+
+The name comes directly from the **calculus of variations**—a branch of math that optimizes over entire *functions* rather than individual numbers.
+
+* **Optimizing over functions:** In Bayesian inference, our goal is to find a probability density function $q(\boldsymbol{z}| \mathbf{x})$ that best approximates the true posterior. Objectives like the **ELBO** and **KL divergence** are *functionals*—they take an entire function $q(\boldsymbol{z}| \mathbf{x})$ as input and output a single number.
+* **Classical "variations":** Historically, finding the optimal distribution $q^*(\boldsymbol{z}| \mathbf{x})$ meant slightly perturbing (varying) the function—written as $q(\boldsymbol{z}| \mathbf{x}) + \epsilon\eta(\boldsymbol{z}| \mathbf{x})$—and setting the functional derivative of the ELBO to zero (similar to solving Euler-Lagrange equations).
+* **How VAEs simplify it:** Rather than searching over every possible function in infinite-dimensional space, VAEs restrict $q_\phi(\boldsymbol{z}| \mathbf{x})$ to a specific parameterized family (like a Gaussian predicted by an encoder network). 
+* **Stochastic variational optimization:** Even though VAEs use Monte Carlo sampling for the reconstruction term and closed-form Gaussian math for the KL term, the process is still variational inference because we are optimizing the parameters $\phi$ of our approximate distribution $q_\phi(\boldsymbol{z}| \mathbf{x})$ to maximize the full ELBO objective.

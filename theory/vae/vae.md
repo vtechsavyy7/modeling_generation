@@ -3,6 +3,7 @@
 ## Resources
 
 - [Kingma and Welling's Original Paper on VAE's - 2013](https://arxiv.org/abs/1312.6114)
+- [DeepMind's Stochastic Backpropagation Paper - 2014](https://arxiv.org/abs/1401.4082)
 - [Matthew Bernstein's Article on VAEs](https://mbernste.github.io/posts/vae/)
 - [Matthew Bernstein's Article on ELBO](https://mbernste.github.io/posts/elbo/)
 
@@ -25,6 +26,12 @@ A VAE consists of two main components: an **encoder** and a **decoder**. The enc
 <p align="center">
   <img src="../images/vae_encoder_decoder.svg" alt="VAE architecture: encoder produces mu and sigma, z is sampled, decoder reconstructs x" width="820">
 </p>
+
+### Fun Fact:
+- Diedrik Kingma and Max Welling posted the original paper on Variational Autoencoders in December 2013. They were from the University of Amsterdam.
+- A team at Google DeepMind in London independently developed a similar approach around the same time. They called their method the "Stochastic Backpropagation" approach and uploaded their paper in January 2014.
+- Quote from DeepMind paper: *"Concurrently with this paper, Kingma & Welling (2014) present an alternative discussion of stochastic backpropagation.
+  Our approaches were developed simultaneously and provide complementary perspectives on the use and derivation of stochastic backpropagation rules."*
 
 ## Problem Formulation
 
@@ -113,13 +120,11 @@ $$
 
 - The encoder neural network takes the input data $x$ and outputs two vectors: the mean vector $\mu_\phi(x)$ and the log-variance vector $\log \sigma^2_\phi(x)$ (which defines the diagonal elements of $\Sigma$). 
 
-- Since $q_\phi(z|x)$ and $p(z)$ are both Gaussian distributions, the KL divergence term in the VAE loss can be computed analytically, which simplifies the optimization process. Since $p(z)$ is assumed to be a standard normal distribution $ \mathcal{N}(0, I)$, the KL divergence has a closed-form expression given by:
+- Since $q_\phi(z|x)$ and $p(z)$ are both Gaussian distributions, the KL divergence term in the VAE loss can be computed analytically, which simplifies the optimization process. Since $p(z)$ is further assumed to be a *standard normal distribution* $ \mathcal{N}(0, I)$, the KL divergence has a closed-form expression given by:
 
 $$
 \text{KL}(q_\phi(z|x) \| p(z)) = \frac{1}{2} \sum_i \left( \sigma^2_{\phi,i}(x) + \mu^2_{\phi,i}(x) - 1 - \log \sigma^2_{\phi,i}(x) \right)
 $$
-
-TODO: Later derive the closed-form expression for the KL divergence starting from the definition of the multivariate Gaussian distributions.
 
 ## Reconstruction loss in VAE
 
@@ -137,13 +142,13 @@ $$
 
 **Step 1**: Write Out the Log-Likelihood of the Gaussian
 
-Suppose that $D$ is the dimensionality of the data vector $x$. Then the Gaussian likelihood can be written as:
+- Suppose that $D$ is the dimensionality of the data vector $x$. Then the Gaussian likelihood can be written as:
 
 $$
 p_{\theta }(x\mid z)=\mathcal{N}(x;\,\mu _{\theta }(z),\,\sigma ^{2}I)=\left(\frac{1}{\sqrt{2\pi \sigma ^{2}}}\right)^{D}\exp \left(-\frac{\|{}x-\mu _{\theta }(z)\|{}^{2}}{2\sigma ^{2}}\right)
 $$
 
-Taking the natural logarithm ($\log $) of both sides converts the product/exponent into a sum:
+- Taking the natural logarithm ($\log $) of both sides converts the product/exponent into a sum:
 
 $$
 \log p_{\theta }(x\mid z)=\log \left[\left(2\pi \sigma ^{2}\right)^{-\frac{D}{2}}\right]-\frac{\|{}x-\mu _{\theta }(z)\|{}^{2}}{2\sigma ^{2}}
@@ -155,12 +160,13 @@ $$
 
 **Step 2**: Handle the Expectation $\mathbb{E}_{q_{\phi }(z\mid x)}$
 
-Now we plug this log-likelihood back into the expectation over the encoder's distribution $q_\phi(z \mid x)$:
+- Now we plug this log-likelihood back into the expectation over the encoder's distribution $q_\phi(z \mid x)$:
 
 $$
 \mathbb{E}_{q_{\phi }(z\mid x)}[\log p_{\theta }(x\mid z)]=\mathbb{E}_{q_{\phi }(z\mid x)}\left[-\frac{D}{2}\log (2\pi \sigma ^{2})-\frac{1}{2\sigma ^{2}}\|{}x-\mu _{\theta }(z)\|{}^{2}\right]
 $$
-Because the first term ($-\frac{D}{2}\log(2\pi\sigma^2)$) and the scalar multiplier ($\frac{1}{2\sigma ^{2}}$) do not depend on $z$, they can be pulled completely out of the expectation:
+
+- Because the first term ($-\frac{D}{2}\log(2\pi\sigma^2)$) and the scalar multiplier ($\frac{1}{2\sigma ^{2}}$) do not depend on $z$, they can be pulled completely out of the expectation:
 
 $$
 \mathbb{E}_{q_{\phi }(z\mid x)}[\log p_{\theta }(x\mid z)]=-\frac{D}{2}\log (2\pi \sigma ^{2})-\frac{1}{2\sigma ^{2}}\mathbb{E}_{q_{\phi }(z\mid x)}\left[\|{}x-\mu _{\theta }(z)\|{}^{2}\right]
@@ -168,32 +174,32 @@ $$
 
 **Step 3**: Solve the Expectation via Monte Carlo Sampling
 
-Evaluating the remaining expectation analytically is impossible because $\mu_\theta(z)$ is a complex, non-linear function wrapped inside a deep neural network (the decoder).
-To solve this, we use a Monte Carlo approximation. We draw $L$ random samples of $z$ from our encoder distribution $q_\phi(z \mid x)$ and calculate the average:
+- Evaluating the remaining expectation analytically is impossible because $\mu_\theta(z)$ is a complex, non-linear function wrapped inside a deep neural network (the decoder).
+
+- To solve this, we use a Monte Carlo approximation. We draw $L$ random samples of $z$ from our encoder distribution $q_\phi(z \mid x)$ and calculate the average:
 
 $$
 \mathbb{E}_{q_{\phi }(z\mid x)}\left[\|{}x-\mu _{\theta }(z)\|{}^{2}\right]\approx \frac{1}{L}\sum _{l=1}^{L}\|{}x-\mu _{\theta }(z^{(l)})\|{}^{2}\quad \text{where\ }z^{(l)}\sim q_{\phi }(z\mid x)
 $$
 
-
-In practice, when training VAEs with mini-batch stochastic gradient descent, setting $L = 1$ (drawing just one single sample of $z$ per data point per iteration) is completely sufficient. As long as your batch size is reasonably large (e.g., 32, 64, 128), the variations average out across the batch during training.
+- In practice, when training VAEs with mini-batch stochastic gradient descent, setting $L = 1$ (drawing just one single sample of $z$ per data point per iteration) is completely sufficient. As long as your batch size is reasonably large (e.g., 32, 64, 128), the variations average out across the batch during training.
 
 **Step 4**: Apply the Reparameterization Trick  
 
-Because the sampling operation $z \sim q_\phi(z \mid x)$ is not differentiable with respect to the encoder parameters $\phi$, we cannot backpropagate through it directly. 
+- Because the sampling operation $z \sim q_\phi(z \mid x)$ is not differentiable with respect to the encoder parameters $\phi$, we cannot backpropagate through it directly. 
 The Reparameterization Trick solves this by expressing $z$ as a differentiable transformation of a noise variable $\epsilon$ that is independent of $\phi$:
 
 $$
 z = \mu_\phi(x) + \sigma_\phi(x) \odot \epsilon, \quad \epsilon \sim \mathcal{N}(0, I)
 $$
 
-Now that we have a random sample of $z_\phi$ from the encoder, we can feed it to the decoder to get $\mu_\theta(z)$, and evaluate:
+- Now that we have a random sample of $z_\phi$ from the encoder, we can feed it to the decoder to get $\mu_\theta(z)$, and evaluate:
 
 $$
 \mathbb{E}_{q_{\phi }(z\mid x)}[\log p_{\theta }(x\mid z)]\approx -\frac{D}{2}\log (2\pi \sigma ^{2})-\frac{1}{2\sigma ^{2}}\|{}x-\mu _{\theta }(z_\phi)\|{}^{2}
 $$
 
-- Note: We use the notation $z_\phi$ to indicate that the sample $z$ is drawn from the encoder distribution parameterized by $\phi$.
+- *Note:* We use the notation $z_\phi$ to indicate that the sample $z$ is drawn from the encoder distribution parameterized by $\phi$.
 
 **Step 5**: Drop Constants to get the VAE Loss
 

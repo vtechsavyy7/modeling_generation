@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 660" width="740" height="660" font-family="Helvetica, Arial, sans-serif" font-size="13">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#374151"/>
+    </marker>
+  </defs>
+  <rect width="740" height="660" fill="#ffffff"/>
+
+  <!-- Column headers -->
+  <text x="110" y="52" text-anchor="middle" fill="#6b7280" font-style="italic">timestep branch</text>
+  <text x="600" y="14" text-anchor="middle" fill="#6b7280" font-style="italic">skip connection</text>
+
+  <!-- ============ Main path ============ -->
+  <!-- Input -->
+  <rect x="250" y="14" width="220" height="36" rx="8" fill="#f3f4f6" stroke="#6b7280"/>
+  <text x="360" y="37" text-anchor="middle">x  [B, in_ch, H, W]</text>
+  <line x1="360" y1="50" x2="360" y2="70" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- GroupNorm 1 -->
+  <rect x="250" y="70" width="220" height="36" rx="8" fill="#dbeafe" stroke="#3b82f6"/>
+  <text x="360" y="93" text-anchor="middle">GroupNorm</text>
+  <line x1="360" y1="106" x2="360" y2="126" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- SiLU 1 -->
+  <rect x="250" y="126" width="220" height="36" rx="8" fill="#ffedd5" stroke="#f97316"/>
+  <text x="360" y="149" text-anchor="middle">SiLU</text>
+  <line x1="360" y1="162" x2="360" y2="182" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- Conv 1 -->
+  <rect x="250" y="182" width="220" height="36" rx="8" fill="#dcfce7" stroke="#16a34a"/>
+  <text x="360" y="205" text-anchor="middle">Conv 3×3  (in_ch → out_ch)</text>
+  <line x1="360" y1="218" x2="360" y2="248" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="372" y="238" fill="#6b7280" font-size="11">[B, out_ch, H, W]</text>
+
+  <!-- Add 1 (timestep injection) -->
+  <circle cx="360" cy="262" r="14" fill="#ffffff" stroke="#374151" stroke-width="1.5"/>
+  <text x="360" y="268" text-anchor="middle" font-size="18" font-weight="bold">+</text>
+  <line x1="360" y1="276" x2="360" y2="300" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- GroupNorm 2 -->
+  <rect x="250" y="300" width="220" height="36" rx="8" fill="#dbeafe" stroke="#3b82f6"/>
+  <text x="360" y="323" text-anchor="middle">GroupNorm</text>
+  <line x1="360" y1="336" x2="360" y2="356" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- SiLU 2 -->
+  <rect x="250" y="356" width="220" height="36" rx="8" fill="#ffedd5" stroke="#f97316"/>
+  <text x="360" y="379" text-anchor="middle">SiLU</text>
+  <line x1="360" y1="392" x2="360" y2="412" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- Dropout -->
+  <rect x="250" y="412" width="220" height="36" rx="8" fill="#f3f4f6" stroke="#9ca3af"/>
+  <text x="360" y="435" text-anchor="middle">Dropout</text>
+  <line x1="360" y1="448" x2="360" y2="468" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- Conv 2 -->
+  <rect x="250" y="468" width="220" height="36" rx="8" fill="#dcfce7" stroke="#16a34a"/>
+  <text x="360" y="491" text-anchor="middle">Conv 3×3  (out_ch → out_ch)</text>
+  <line x1="360" y1="504" x2="360" y2="534" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- Add 2 (residual connection) -->
+  <circle cx="360" cy="548" r="14" fill="#ffffff" stroke="#374151" stroke-width="1.5"/>
+  <text x="360" y="554" text-anchor="middle" font-size="18" font-weight="bold">+</text>
+  <line x1="360" y1="562" x2="360" y2="590" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- Output -->
+  <rect x="250" y="590" width="220" height="36" rx="8" fill="#f3f4f6" stroke="#6b7280"/>
+  <text x="360" y="613" text-anchor="middle">output  [B, out_ch, H, W]</text>
+
+  <!-- ============ Timestep branch (left) ============ -->
+  <rect x="20" y="70" width="180" height="36" rx="8" fill="#f3f4f6" stroke="#6b7280"/>
+  <text x="110" y="93" text-anchor="middle">t_emb  [B, time_emb_dim]</text>
+  <line x1="110" y1="106" x2="110" y2="126" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <rect x="20" y="126" width="180" height="36" rx="8" fill="#ffedd5" stroke="#f97316"/>
+  <text x="110" y="149" text-anchor="middle">SiLU</text>
+  <line x1="110" y1="162" x2="110" y2="182" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <rect x="20" y="182" width="180" height="50" rx="8" fill="#ede9fe" stroke="#7c3aed"/>
+  <text x="110" y="203" text-anchor="middle">Linear (→ out_ch)</text>
+  <text x="110" y="221" text-anchor="middle" font-size="11" fill="#4b5563">reshape to [B, out_ch, 1, 1]</text>
+  <polyline points="110,232 110,262 344,262" fill="none" stroke="#374151" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="228" y="254" text-anchor="middle" fill="#6b7280" font-size="11">broadcast over H×W</text>
+
+  <!-- ============ Skip connection (right) ============ -->
+  <polyline points="470,32 600,32 600,400" fill="none" stroke="#374151" stroke-width="1.5" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+
+  <rect x="510" y="400" width="180" height="56" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-dasharray="5,4"/>
+  <text x="600" y="423" text-anchor="middle">Conv 1×1  (in_ch → out_ch)</text>
+  <text x="600" y="441" text-anchor="middle" font-size="11" fill="#4b5563">Identity if in_ch = out_ch</text>
+  <polyline points="600,456 600,548 374,548" fill="none" stroke="#374151" stroke-width="1.5" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+
+  <!-- Legend -->
+  <rect x="20" y="560" width="14" height="14" rx="3" fill="#dbeafe" stroke="#3b82f6"/>
+  <text x="42" y="572" font-size="12">Normalization</text>
+  <rect x="20" y="582" width="14" height="14" rx="3" fill="#ffedd5" stroke="#f97316"/>
+  <text x="42" y="594" font-size="12">Activation</text>
+  <rect x="20" y="604" width="14" height="14" rx="3" fill="#dcfce7" stroke="#16a34a"/>
+  <text x="42" y="616" font-size="12">Convolution</text>
+  <rect x="20" y="626" width="14" height="14" rx="3" fill="#ede9fe" stroke="#7c3aed"/>
+  <text x="42" y="638" font-size="12">Linear projection</text>
+</svg>

@@ -20,10 +20,21 @@ class SinusoidalPositionEmbeddings(nn.Module):
         return embeddings
 
 
-class ResBlock(nn.Module):
+class ResConvBlock(nn.Module):
     """DDPM Residual Block with GroupNorm, SiLU, and Timestep Embedding injection."""
     def __init__(self, in_ch: int, out_ch: int, time_emb_dim: int, groups: int = 8, dropout: float = 0.1):
+        """Initializes the residual convolutional block.
+
+        Args:
+            in_ch (int): Number of input channels.
+            out_ch (int): Number of output channels.
+            time_emb_dim (int): Dimension of the timestep embedding.
+            groups (int, optional): Number of groups for GroupNorm. Defaults to 8.
+            dropout (float, optional): Dropout rate. Defaults to 0.1.
+        """
         super().__init__()
+
+        # First convolutional block with GroupNorm and SiLU activation
         self.norm1 = nn.GroupNorm(groups, in_ch)
         self.act1 = nn.SiLU()
         self.conv1 = nn.Conv2d(in_ch, out_ch, kernel_size=3, padding=1)
@@ -34,40 +45,75 @@ class ResBlock(nn.Module):
             nn.Linear(time_emb_dim, out_ch)
         )
 
+        # Second convolutional block with GroupNorm, SiLU, and Dropout
         self.norm2 = nn.GroupNorm(groups, out_ch)
         self.act2 = nn.SiLU()
         self.dropout = nn.Dropout(dropout)
         self.conv2 = nn.Conv2d(out_ch, out_ch, kernel_size=3, padding=1)
 
-        # 1x1 conv for skip connection if channel dimensions differ
+        # Residual connection within the block
+        # (1x1 conv for skip connection if channel dimensions differ)
+        # Note: This is NOT the skip connection between encoder and decoder; it is internal to the block.
         self.shortcut = nn.Conv2d(in_ch, out_ch, kernel_size=1) if in_ch != out_ch else nn.Identity()
 
     def forward(self, x: torch.Tensor, t_emb: torch.Tensor) -> torch.Tensor:
+        """Forward pass for the residual convolutionalblock.
+
+        Args:
+            x (torch.Tensor): Input feature map of shape [B, in_ch, H, W].
+            t_emb (torch.Tensor): Timestep embedding of shape [B, time_emb_dim].
+
+        Returns:
+            torch.Tensor: Output feature map of shape [B, out_ch, H, W].
+        """
+        # First convolutional block with GroupNorm and SiLU
         h = self.conv1(self.act1(self.norm1(x)))  # [B, out_ch, H, W]
         
         # Add timestep conditioning across spatial dimensions
-        t = self.time_mlp(t_emb)[:, :, None, None]
-        h = h + t
+        t = self.time_mlp(t_emb)[:, :, None, None] # [B, out_ch, 1, 1] for broadcasting across spatial dimensions
+        h = h + t  # [B, out_ch, H, W] after broadcasting
 
-        h = self.conv2(self.dropout(self.act2(self.norm2(h))))
+        # Second convolutional block with GroupNorm, SiLU, and Dropout
+        h = self.conv2(self.dropout(self.act2(self.norm2(h)))) # [B, out_ch, H, W]
+
+        # Apply the internal residual connection
         return h + self.shortcut(x)
 
 
 class SelfAttention(nn.Module):
     """2D Multi-Head Self-Attention applied at low spatial resolutions (e.g., 16x16, 8x8)."""
     def __init__(self, channels: int, num_heads: int = 4, groups: int = 8):
+        """Initialize the self-attention block.
+
+        Args:
+            channels (int): Number of input and output channels.
+            num_heads (int): Number of attention heads.
+            groups (int): Number of groups for GroupNorm.
+        """
         super().__init__()
         self.norm = nn.GroupNorm(groups, channels)
         self.attn = nn.MultiheadAttention(embed_dim=channels, num_heads=num_heads, batch_first=True)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Forward pass of the self-attention block.
+
+        Args:
+            x (torch.Tensor): Input feature map of shape [B, C, H, W].
+
+        Returns:
+            torch.Tensor: Output feature map of shape [B, C, H, W].
+        """
         b, c, h, w = x.shape
         x_norm = self.norm(x)
-        # Flatten spatial dimensions: (B, C, H, W) -> (B, H*W, C)
-        x_flat = x_norm.view(b, c, h * w).transpose(1, 2)
-        attn_out, _ = self.attn(x_flat, x_flat, x_flat)
+        # Flatten spatial dimensions and transpose: (B, C, H, W) -> (B, H*W, C)
+        # Each spatial position is treated as a token with C-dimensional embedding.
+        x_flat = x_norm.view(b, c, h * w).transpose(1, 2) # [B, H*W, C] for attention
+
+        # Apply multi-head self-attention
+        attn_out, _ = self.attn(x_flat, x_flat, x_flat) # [B, H*W, C] after attention
+
         # Reshape back to image grid
-        attn_out = attn_out.transpose(1, 2).view(b, c, h, w)
+        attn_out = attn_out.transpose(1, 2).view(b, c, h, w) # [B, C, H, W] after reshaping back to image grid
         return x + attn_out
 
 
@@ -86,6 +132,7 @@ class Upsample(nn.Module):
         self.conv = nn.Conv2d(channels, channels, kernel_size=3, padding=1)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        # Upsample using nearest-neighbor interpolation followed by a convolution
         x = F.interpolate(x, scale_factor=2, mode="nearest")
         return self.conv(x)
 
@@ -100,10 +147,21 @@ class DDPMUNet(nn.Module):
         in_channels: int = 3,
         base_channels: int = 64,
         channel_mults: tuple = (1, 2, 4, 8),
-        num_res_blocks: int = 2,
+        num_res_blocks: int = 1,
         attn_resolutions: tuple = (16, 8),
         dropout: float = 0.1
     ):
+        """
+        Initialize the DDPM U-Net model.
+
+        Args:
+            in_channels (int): Number of input channels (default: 3 for RGB images).
+            base_channels (int): Number of base channels for the model (default: 64).
+            channel_mults (tuple): Multipliers for the number of channels at each resolution level.
+            num_res_blocks (int): Number of residual conv blocks per resolution level.
+            attn_resolutions (tuple): Resolutions at which to apply self-attention.
+            dropout (float): Dropout rate for residual blocks.
+        """
         super().__init__()
         time_emb_dim = base_channels * 4
 
@@ -127,7 +185,7 @@ class DDPMUNet(nn.Module):
         for level, mult in enumerate(channel_mults):
             out_ch = base_channels * mult
             for _ in range(num_res_blocks):
-                layers = [ResBlock(ch, out_ch, time_emb_dim, dropout=dropout)]
+                layers = [ResConvBlock(ch, out_ch, time_emb_dim, dropout=dropout)]
                 ch = out_ch
                 if curr_res in attn_resolutions:
                     layers.append(SelfAttention(ch))
@@ -140,9 +198,9 @@ class DDPMUNet(nn.Module):
                 skip_channels.append(ch)
 
         # 4. Bottleneck (8x8)
-        self.mid_block1 = ResBlock(ch, ch, time_emb_dim, dropout=dropout)
+        self.mid_block1 = ResConvBlock(ch, ch, time_emb_dim, dropout=dropout)
         self.mid_attn = SelfAttention(ch)
-        self.mid_block2 = ResBlock(ch, ch, time_emb_dim, dropout=dropout)
+        self.mid_block2 = ResConvBlock(ch, ch, time_emb_dim, dropout=dropout)
 
         # 5. Decoder / Upsampling Path
         self.ups = nn.ModuleList()
@@ -150,7 +208,7 @@ class DDPMUNet(nn.Module):
             out_ch = base_channels * mult
             for i in range(num_res_blocks + 1):
                 skip_ch = skip_channels.pop()
-                layers = [ResBlock(ch + skip_ch, out_ch, time_emb_dim, dropout=dropout)]
+                layers = [ResConvBlock(ch + skip_ch, out_ch, time_emb_dim, dropout=dropout)]
                 ch = out_ch
                 if curr_res in attn_resolutions:
                     layers.append(SelfAttention(ch))
@@ -172,7 +230,7 @@ class DDPMUNet(nn.Module):
         # Downsample
         for stage in self.downs:
             for layer in stage:
-                h = layer(h, t_emb) if isinstance(layer, ResBlock) else layer(h)
+                h = layer(h, t_emb) if isinstance(layer, ResConvBlock) else layer(h)
             skips.append(h)
 
         # Bottleneck
@@ -184,7 +242,7 @@ class DDPMUNet(nn.Module):
         for stage in self.ups:
             h = torch.cat([h, skips.pop()], dim=1)
             for layer in stage:
-                h = layer(h, t_emb) if isinstance(layer, ResBlock) else layer(h)
+                h = layer(h, t_emb) if isinstance(layer, ResConvBlock) else layer(h)
 
         return self.final_conv(self.final_act(self.final_norm(h)))
 

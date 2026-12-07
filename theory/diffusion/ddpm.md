@@ -434,7 +434,26 @@ $$
 \tilde{\boldsymbol{\mu}}_t(\boldsymbol{x}_t) = \frac{N}{(1 - \bar{\alpha}_t) \sqrt{\alpha_t}} = \frac{1}{\sqrt{\alpha_t}} \left( \boldsymbol{x}_t - \frac{\beta_t}{\sqrt{1 - \bar{\alpha}_t}} \boldsymbol{\epsilon} \right)
 $$
 
+The above equation shows that $\boldsymbol{\mu}_{\theta}$ needs to predict $...$ given $\boldsymbol{x}_t$. Since $\boldsymbol{x}_t$ is available as an input to the model the authors then also re-parameterize the mean of the approximated posterior in terms of the predicted noise $\boldsymbol{\epsilon}$, which simplifies the training objective and allows the model to directly predict the noise added at each timestep.
 
-### Training Objective (TODO)
 
-### Simplified Training Objective (TODO)
+### Training Objective:
+
+Substituting the re-parameterized mean $\boldsymbol{\mu}_{\theta}(\boldsymbol{x}_t, t)$ into the training objective gives us:
+
+$$
+L_t = \mathbb{E}_{\boldsymbol{x}_0, \boldsymbol{\epsilon}} \left[  \frac{\beta_t^2}{2 \sigma^2_t \alpha_t (1 - \bar{\alpha}_t)} \left\| \boldsymbol{\epsilon} - \boldsymbol{\epsilon}_{\theta}(\boldsymbol{x}_t, t) \right\|^2 \right]
+$$
+
+where $\boldsymbol{x}_t = \sqrt{\bar{\alpha}_t} \boldsymbol{x}_0 + \sqrt{1 - \bar{\alpha}_t} \boldsymbol{\epsilon}$ is the noisy image at timestep $t$ obtained by adding Gaussian noise $\boldsymbol{\epsilon} \sim \mathcal{N}(0, \mathbf{I})$ to the original image $\boldsymbol{x}_0$.
+
+The term $\beta_t^2 / (2 \sigma^2_t \alpha_t (1 - \bar{\alpha}_t))$ acts as a weighting factor for the squared error between the true noise $\boldsymbol{\epsilon}$ and the predicted noise $\boldsymbol{\epsilon}_{\theta}(\boldsymbol{x}_t, t)$ at the given timestep
+
+
+### Simplified Training Objective
+
+In the DDPM paper, the authors found that dropping the weighting term actually helped with sample quality and of course made the implementation and training easier. So they used the following simplified training objective: 
+
+$$
+L_t^{\text{simple}} (\theta) := \mathbb{E}_{\boldsymbol{x}_0, \boldsymbol{\epsilon}} \left[ \left\| \boldsymbol{\epsilon} - \boldsymbol{\epsilon}_{\theta}(\boldsymbol{x}_t, t) \right\|^2 \right]
+$$

@@ -53,3 +53,16 @@ where $(\mu_r, \Sigma_r)$ and $(\mu_g, \Sigma_g)$ are the mean and covariance of
 - How many generated images are needed to obtain a reliable FID score?
   - Note: For the real images, we use the entire training dataset and then cache the mean and covariance of the extracted features to avoid recomputing them for every evaluation.
   - For the generated images, a sufficiently large number of samples should be used to obtain a reliable estimate of the mean and covariance.
+
+
+### Log-likelihood (LL)
+
+Log-likelihood is a measure of how well a probabilistic model explains the observed data. In the context of generative models, it evaluates the probability assigned by the model to the real data samples. A higher log-likelihood indicates that the model assigns higher probability to the observed data, implying better generative performance.
+
+Mathematically, the log-likelihood of a dataset $\mathcal{D} = \{\boldsymbol{x}_i\}_{i=1}^N$ under a model with parameters $\theta$ is defined as:
+
+$$
+\text{LL}(\theta) = \sum_{i=1}^N \log p_\theta(\boldsymbol{x}_i),
+$$
+
+where $p_\theta(\boldsymbol{x}_i)$ is the probability density of the data point $\boldsymbol{x}_i$ under the model.

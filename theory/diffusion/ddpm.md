@@ -1,28 +1,33 @@
 # Denoising Diffusion Probabilistic Models (DDPM)
 
-Denoising Diffusion Probabilistic Models (DDPM) are a class of generative models that learn to generate data by reversing a gradual noising process. The model is trained to denoise data step by step, starting from pure noise and iteratively refining it to produce realistic samples.
 
-## Resources: 
+## Introduction
 
-- [Denoising Diffusion Probabilistic Models (DDPM) Paper](https://arxiv.org/abs/2006.11239)
-- [Ritwik Raha's Blog on DDPM](https://blog.ritwikraha.dev/ddpm-explained-for-dummies)
-- [AI Summer article on Diffusion Models](https://theaisummer.com/diffusion-models/)
+- Denoising Diffusion Probabilistic Models (DDPMs) are a type of generative model that aim to model complex data distributions by gradually transforming simple noise into structured data. 
+- The key idea is to define a forward diffusion process that progressively adds noise to the data, and then learn a reverse denoising process that can recover the original data from noisy observations.
+
+![Forward Diffusion Process](../../theory/images/puppy_forward_diffusion.png)
+
+<p align="center"><i>Figure 1: Step-by-Step noise addition</i></p>
 
 ## Problem Formulation
 
-We are given a dataset of samples denoted as $\boldsymbol{x}_0 = \{x^1, x^2, ..., x^N\}$, where each $x^i$ is a high-dimensional data sample.
+We are given a dataset of samples denoted as $\boldsymbol{x}_0 = \{x^1, x^2, ..., x^N\}$, where each $x^i$ is a high-dimensional data sample (Eg: Images, Audio Clips, Video Clips, Robot Trajectories etc).
 
-The true form of the underlying distribution is unknown, but we can assume that it can be represented by a probability density function $p_{data}(\boldsymbol{x}_0)$. The subscript $0$ indicates that this is the original, uncorrupted data.
+All these samples are assumed to be drawn independently from some underlying data distribution. The true form of the underlying distribution is unknown, but let us assume that it can be represented by a probability density function $p(\boldsymbol{x}_0)$. The subscript $0$ indicates that this is the original, uncorrupted data.
 
-Let's introduce latent variables of the same dimensionality as the data defined as $\boldsymbol x_{1:T} = \{\boldsymbol x_1, \boldsymbol x_2, ..., \boldsymbol x_T\}$. Then the joint distribution over the observed data and the latent variables can be written as $p_\phi(\boldsymbol{x}_{0:T})$, where $\phi$ represents the parameters of the distribution that we want to learn.
+Let's introduce latent variables of the same dimensionality as the data, and denote them as $\boldsymbol x_{1:T} = \{\boldsymbol x_1, \boldsymbol x_2, ..., \boldsymbol x_T\}$. Then the joint distribution over the observed data and the latent variables can be written as $p_\phi(\boldsymbol{x}_{0:T})$, where $\phi$ represents the parameters of the distribution that we want to learn.
 
 DDPM's model the original data distribution as the marginal over the joint distribution of the observed data and the latent variables:
 
 $$
-p_\phi(\boldsymbol{x}_{0:T}) \, d\boldsymbol x_{1:T}
+p_{\phi}(\boldsymbol{x}_0) = \int p_\phi(\boldsymbol{x}_{0:T}) \, d\boldsymbol x_{1:T}
 $$
 
-where $\boldsymbol x_{1:T} = \{\boldsymbol x_1, \boldsymbol x_2, ..., \boldsymbol x_T\}$ are the latent variables. 
+where $\boldsymbol x_{1:T}$ are the latent variables.
+
+![DDPM Schematic](../images/markov_chain.png)
+<p align="center"><i>Figure 2: DDPM Markov Chain Schematic</i></p>
 
 **Markov Chain Assumption**: Diffusion models make the assumption that the joint distribution over the observed data and the latent variables can be factorized as a Markov chain:
 
@@ -36,14 +41,18 @@ $$
 p(\boldsymbol x_T) = \mathcal{N}(\boldsymbol x_T; \boldsymbol{0}, \boldsymbol{I})
 $$
 
+*Notice* that the Markov chain is defined in the reverse direction, starting from $\boldsymbol x_T$ and moving towards $\boldsymbol x_0$.
+
 The Markov chain assumption in DDPM's was inspired by a similar assumption made in non-equilibrium statistical physics and 
-sequential Monte Carlo methods.
+sequential Monte Carlo methods. That's where the name *Diffusion Probabilistic Models* comes from. ([Sohl-Dickstein et al., 2015](https://arxiv.org/abs/1503.03585))
 
 A further modeling assumption that is made is that the conditional distrbutions $p_\phi(\boldsymbol x_{t-1} | \boldsymbol x_t)$ are Gaussian distributions with mean and variance that are functions of $\boldsymbol x_t$ and the time step $t$:
 
 $$
 p_\phi(\boldsymbol x_{t-1} | \boldsymbol x_t) = \mathcal{N}(\boldsymbol x_{t-1}; \mu_\phi(\boldsymbol x_t, t), \Sigma_\phi(\boldsymbol x_t, t))
 $$
+
+Both $\mu_\phi(\boldsymbol x_t, t)$ and $\Sigma_\phi(\boldsymbol x_t, t)$ are parameterized by neural networks and will be learned during training.
 
 ## Maximum Likelihood Estimation
 
@@ -59,23 +68,37 @@ $$
 \log p_\phi(\boldsymbol x_0) = \log \int p_\phi(\boldsymbol x_T) \prod_{t=1}^{T} p_\phi(\boldsymbol x_{t-1} | \boldsymbol x_t) \, d\boldsymbol x_{1:T}
 $$
 
-Since the integral is intractable, we typically resort to variational inference or other approximation methods to optimize the log-likelihood. 
+<img src="../images/intractable.jpeg" alt="Jensen's Inequality" width="200" align="right">
 
-In the context of DDPMs, we introduce a variational distribution $q(\boldsymbol x_{1:T}|\boldsymbol x_0)$ to approximate the true posterior over the latent variables.
+This integral is **intractable!!!**. Such intractable integrals often arise in different Generative Models is (imho) one of the central challenges in probabilistic modeling. The different generative modeling techniques essentially differ in how they deal with this intractability.
+</br>
 
-We multiply and divide the joint distribution by the variational distribution inside the logarithm to obtain:
+The authors in DDPM use a Variational Inference approach. They introduce a variational distribution $q(\boldsymbol x_{1:T}|\boldsymbol x_0)$ of a known-form to approximate the true posterior over the latent variables.
 
-$$
-\log p_\phi(\boldsymbol x_0) = \log \int q(\boldsymbol x_{1:T}|\boldsymbol x_0) \frac{p_\phi(\boldsymbol x_{0:T})}{q(\boldsymbol x_{1:T}|\boldsymbol x_0)} \, d\boldsymbol x_{1:T}
-$$
-
-Applying Jensen's inequality, we get the variational lower bound $\mathcal{L}$:
+We can multiply and divide the joint distribution by the variational posterior distribution inside the logarithm to obtain:
 
 $$
-\mathcal{L} = \mathbb{E}_{q} \left[ \log \frac{p_\phi(\boldsymbol x_{0:T})}{q(\boldsymbol x_{1:T}|\boldsymbol x_0)} \right]
+\log p_\phi(\boldsymbol x_0) = \log \int q(\boldsymbol x_{1:T}|\boldsymbol x_0) \frac{p_\phi(\boldsymbol x_{0:T})}{q(\boldsymbol x_{1:T}|\boldsymbol x_0)} \, d\boldsymbol x_{1:T} = \log \mathbb{E}_{q} \left[ \frac{p_\phi(\boldsymbol x_{0:T})}{q(\boldsymbol x_{1:T}|\boldsymbol x_0)} \right]
+$$
+</br>
+
+<img src="../images/jensen.jpeg" alt="Jensen's Inequality" height="150" width="150" align="right">
+
+Jensen's inequality states that for any random variable $X$. 
+
+$$
+\log \mathbb{E}[X] \geq \mathbb{E}[\log X]
 $$
 
-Note: For notational convenience, we often abbreviate $q(\boldsymbol{x}_{1:T}|\boldsymbol{x}_0)$ as $q$ in the expectation.
+</br></br>
+
+Applying this to the above equation we get the variational lower bound $\mathcal{L}$ on the log-likelihood:
+
+$$
+\log p_\phi(\boldsymbol x_0) \geq \mathcal{L} = \mathbb{E}_{q} \left[ \log \frac{p_\phi(\boldsymbol x_{0:T})}{q(\boldsymbol x_{1:T}|\boldsymbol x_0)} \right]
+$$
+
+Our objective now is to maximize the variational lower bound $\mathcal{L}$ with respect to the model parameters $\phi$.
 
 ## Forward Diffusion Process
 
@@ -85,7 +108,10 @@ $$
 q(\boldsymbol x_t|\boldsymbol x_{t-1}) = \mathcal{N}(\boldsymbol x_t; \sqrt{1-\beta_t} \boldsymbol x_{t-1}, \beta_t \boldsymbol{I})
 $$
 
-where $\beta_t$ is a variance schedule that controls the amount of noise added at each time step. This Markov chain is called the Forward Diffusion Process and is fixed, meaning it is not learned during training. In practice this means that given $\boldsymbol x_{t-1}$ we can generate a sample of $\boldsymbol x_t$ by adding Gaussian noise as follows:
+where $\beta_t$ is a variance schedule that controls the amount of noise added at each time step. This Markov chain is called the *Forward Diffusion Process*  and is fixed, meaning it is not learned during training.
+
+
+In practice this means that given $\boldsymbol x_{t-1}$ we can generate a sample of $\boldsymbol x_t$ by adding Gaussian noise as follows:
 
 $$
 \boldsymbol x_t = \sqrt{1-\beta_t} \cdot \boldsymbol x_{t-1} + \sqrt{\beta_t} \cdot  \boldsymbol{\epsilon}, \quad \boldsymbol{\epsilon} \sim \mathcal{N}(0, \boldsymbol{I})
@@ -457,3 +483,11 @@ In the DDPM paper, the authors found that dropping the weighting term actually h
 $$
 L_t^{\text{simple}} (\theta) := \mathbb{E}_{\boldsymbol{x}_0, \boldsymbol{\epsilon}} \left[ \left\| \boldsymbol{\epsilon} - \boldsymbol{\epsilon}_{\theta}(\boldsymbol{x}_t, t) \right\|^2 \right]
 $$
+
+## Sampling from the Trained DDPM (TODO)
+
+## Resources: 
+
+- [Denoising Diffusion Probabilistic Models (DDPM) Paper](https://arxiv.org/abs/2006.11239)
+- [Ritwik Raha's Blog on DDPM](https://blog.ritwikraha.dev/ddpm-explained-for-dummies)
+- [AI Summer article on Diffusion Models](https://theaisummer.com/diffusion-models/)

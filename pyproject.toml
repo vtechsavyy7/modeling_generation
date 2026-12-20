@@ -19,6 +19,7 @@ dependencies = [
     "ipykernel",
     "jupyterlab",
     "wandb>=0.31.0",
+    "datasets>=5.2.0",
 ]
 
 [tool.uv.sources]

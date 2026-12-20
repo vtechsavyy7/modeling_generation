@@ -51,7 +51,8 @@ class DiffusionForward:
         alphas_cumprod = torch.cos((timesteps + 0.008) / 1.008 * torch.pi / 2) ** 2
         alphas_cumprod = alphas_cumprod / alphas_cumprod[0]  # Normalize to start at 1
         betas = 1 - (alphas_cumprod[1:] / alphas_cumprod[:-1])
-        return betas.clamp(0, 0.999)
+        # Computed in float64 for precision, then cast to float32 so the noised images match the model's dtype
+        return betas.clamp(0, 0.999).float()
     
 
     def generate_noised_data(self, x0, t, noise):
